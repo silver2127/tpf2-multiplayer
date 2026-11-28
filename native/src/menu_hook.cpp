@@ -791,6 +791,20 @@ static void ReadFlags()
     if (g_flagDedicated && !g_flagDedRender) InterlockedExchange(&g_noRender, 1);
     if (g_flagDedicated && !g_flagDedRender && g_flagDedNoWsi) InterlockedExchange(&g_noWsi, 1);
 }
+// A game that is not a dedicated server must not find the file a dedicated run left
+// behind (2026-11-28). DedicatedTick writes mp_dedicated.txt and nothing removed it, so
+// a data folder that once ran with dedicated=1 played every later game as a server: no
+// Multiplayer button in the toolbar, no cursors or previews, the bridge's pinned batches
+// and the empty-world speed rule (mp/pacing.lua). Seen on a test box whose file was two
+// months old. A dedicated server writes the file again at its first tick.
+static void ForgetStaleDedicatedFile()
+{
+    if (g_flagDedicated || !g_dataDirW[0]) return;
+    wchar_t p[MAX_PATH]; _snwprintf_s(p, _TRUNCATE, L"%smp_dedicated.txt", g_dataDirW);
+    if (GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) return;
+    if (DeleteFileW(p)) Log("[menu] removed %ls: left by an earlier dedicated run, and dedicated is off\n", p);
+    else Log("[menu] could not remove %ls (error %lu): this game will run as a dedicated server\n", p, GetLastError());
+}
 // The game's own menu face: <gamedir>\res\fonts\Lato2OFL\Lato-Regular.ttf, loaded
 // process-private so GDI can select "Lato" without touching the system font table.
 static void LoadLato()
@@ -4787,6 +4801,7 @@ static DWORD WINAPI Init(LPVOID)
 
     // ---- native-look overlay + real list-inserted button ----
     ReadFlags();
+    ForgetStaleDedicatedFile();
     ModDownloadPreference(false);
     ensureUsername(); LoadNames();
     LoadLato();

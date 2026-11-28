@@ -57,6 +57,11 @@ check("world up -> the game's own autosave every dedicated_autosave_min, never d
       "ForceAutosave()" in tick and "g_flagDedAutosaveMin * 60000ULL" in tick and "!NativeIo::Busy()" in tick)
 check("the mod is told (mp_dedicated.txt: dedicated=1, empty_speed=, pin_batch=)", 'L"%smp_dedicated.txt"' in tick and 'empty_speed=%d' in tick and 'pin_batch=%d' in tick)
 check("the tick runs by the clock, not per present", "if (now - lastTick < 1000) return;" in tick and "% 60" not in tick)
+forget = MENU[MENU.index("static void ForgetStaleDedicatedFile()\n{"):] if "static void ForgetStaleDedicatedFile()\n{" in MENU else ""
+forget = forget[:forget.index("\n}\n") + 3] if forget else ""
+check("dedicated off: a mp_dedicated.txt left by an earlier dedicated run is deleted at start",
+      "if (g_flagDedicated || !g_dataDirW[0]) return;" in forget and 'L"%smp_dedicated.txt", g_dataDirW' in forget
+      and "DeleteFileW(p)" in forget and "    ReadFlags();\n    ForgetStaleDedicatedFile();" in MENU)
 sub = re.search(r"static VkResult VKAPI_CALL mySubmit\(.*?\n\}\n", MENU, re.S)
 check("dedicated_render=0: vkQueueSubmit is intercepted and its command buffers taken out", bool(sub)
       and "copy[i].commandBufferCount = 0;" in sub.group(0) and "return g_origSubmit(q, n, copy, fence);" in sub.group(0))
