@@ -99,7 +99,7 @@ the player bulldozes it.
 | send to depot | strict | `VDEPOT` | |
 | reverse | strict | `VREV` | |
 | stop / go (the vehicle window's stop toggle) | strict | `VSTOP` | Carries the new state, not a toggle, so a duplicate is harmless. |
-| replace | strict | `VREPL` | The key is re-bound to the replacement vehicle. If the new configuration cannot be read, the replacement is not cancelled and does not replicate. |
+| replace | strict | `VREPL` | The key is re-bound to the replacement vehicle. If the new configuration cannot be read, the replacement is not cancelled and does not replicate. The engine charges a replace as the value of the new consist minus the value of the old one, so each car the vehicle already has keeps its purchase date and condition, read from the vehicle on every instance; only new cars are bought at the stamp. The vehicle's owner pays. |
 | assign to line | strict | `VLINE` | Waits for the vehicle's and line's keys to bind. |
 | rename, recolour | replay on peers | `VNAME` / `VCOLOR` | By key, or by position for constructions. |
 | bought vehicle's name | originator ships after bind | `VNAME` | The engine names a new vehicle locally, in its own language and counter ("Train 7" / "Zug 7"), and the native reservation-order patch ranks trains by name. Once the buy's key binds on the originator (`pollVehKeys`), the engine's name ships as a `VNAME` for that key; peers rename their copy, retrying on the step grid until the key binds. |

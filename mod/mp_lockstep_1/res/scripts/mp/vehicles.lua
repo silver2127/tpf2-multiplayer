@@ -996,9 +996,15 @@ end
 -- RAISES on a part this peer cannot build (unknown model, malformed spec). Both
 -- callers run it inside their pcall, so the command is logged and skipped
 -- instead of half-applied.
-function CM.buildVehConfig(c)
+--
+-- `keep` (VREPL only, from CM.vehPartsOf): the replaced vehicle's own parts. A part
+-- of the new consist that the vehicle already has keeps that part's purchaseTime
+-- and condition; only a part it did not have is bought at the stamp. See execVReplace.
+function CM.buildVehConfig(c, keep)
 	local config = api.type.TransportVehicleConfig.new()
 	local u = 0
+	local kept = 0
+	local used = {}
 	for spec in tostring(c.parts or ""):gmatch("[^;]+") do
 		local name, loads, col, autos, rev = spec:match("^([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)$")
 		if not name then
@@ -1038,6 +1044,17 @@ function CM.buildVehConfig(c)
 		else tvp.purchaseTime = math.floor((tonumber(c.at) or 0) * 1000) end
 		tvp.maintenanceState = 1.0
 		tvp.targetMaintenanceState = 0
+		-- the first part of the old consist with this model that no earlier part took
+		local old = nil
+		for j = 1, #(keep or {}) do
+			if not used[j] and keep[j].modelId == mid then old = keep[j]; used[j] = true; break end
+		end
+		if old then
+			tvp.purchaseTime = old.purchaseTime
+			tvp.maintenanceState = old.maintenanceState
+			tvp.targetMaintenanceState = old.targetMaintenanceState
+			kept = kept + 1
+		end
 		-- exactly one 0/1 per load slot, or the engine asserts (CM.autoLoadFlags)
 		local words = {}
 		for v in autos:gmatch("[^/]+") do words[#words + 1] = tonumber(v) or 0 end
@@ -1055,7 +1072,29 @@ function CM.buildVehConfig(c)
 	for v in tostring(c.groups or ""):gmatch("[^/]+") do ng = ng + 1; grp[ng] = tonumber(v) or 1 end
 	if ng == 0 then grp[1] = u end
 	config.vehicleGroups = grp
-	return config, u
+	return config, u, kept
+end
+
+-- A vehicle's parts as buildVehConfig's `keep` wants them: model id, purchaseTime and
+-- condition of each part, in the order of the vehicle's own config. Empty when the
+-- vehicle cannot be read (every part of the replace is then bought new, as before).
+function CM.vehPartsOf(vid)
+	local out = {}
+	pcall(function()
+		local tv = api.engine.getComponent(vid, api.type.ComponentType.TRANSPORT_VEHICLE)
+		local vs = tv and tv.transportVehicleConfig and tv.transportVehicleConfig.vehicles
+		for i = 1, #(vs or {}) do
+			local p = vs[i]
+			local mid = p and p.part and tonumber(p.part.modelId)
+			local pt = p and tonumber(p.purchaseTime)
+			if mid and pt then
+				out[#out + 1] = { modelId = mid, purchaseTime = pt,
+					maintenanceState = tonumber(p.maintenanceState) or 1.0,
+					targetMaintenanceState = tonumber(p.targetMaintenanceState) or 0 }
+			end
+		end
+	end)
+	return out
 end
 
 -- A clone joins its original's line, as the game's clone does from the buy's callback
@@ -1275,7 +1314,21 @@ function CM.execVReplace(c)
 				tostring(c.seq), key))
 			return
 		end
-		local config, u = CM.buildVehConfig(c)
+		-- THE PARTS THE VEHICLE KEEPS ARE NOT BOUGHT AGAIN (2026-11-28). The engine
+		-- charges a replace as the value of the new consist minus the value of the
+		-- vehicle's current one, and a part's value falls with its age. The game's
+		-- own edit hands over the kept cars with their purchase dates; the wire
+		-- carries only models, loads and colours, so every car used to be rebuilt
+		-- as bought at the stamp, and adding one car to an old train charged the
+		-- whole train again: 13 -> 14 cars of a train bought 4100 s earlier, and its
+		-- company's wallet fell 3.8 M where it otherwise gained about 1 M, on both
+		-- machines ("every time I edit a train it charges me", a companies game,
+		-- 2026-11-25). The kept parts' dates and condition come from this vehicle,
+		-- the same on every instance.
+		-- Who pays is right already: the replace bills the vehicle's OWNER, not the
+		-- executing player. Measured in the same game: the edits each player made to
+		-- their own trains moved their own company's wallet alike on both machines.
+		local config, u, kept = CM.buildVehConfig(c, CM.vehPartsOf(veh))
 		local seq, origin, at = c.seq, c.origin, c.at
 		local okM, cmd = pcall(function() return api.cmd.make.replaceVehicle(veh, config) end)
 		if not okM or not cmd then
@@ -1283,10 +1336,6 @@ function CM.execVReplace(c)
 				tostring(seq), tostring(cmd)))
 			return
 		end
-		-- TODO companies mode: a replace bills the executing player, so the cost
-		-- has to move to c.company the way VBUY does it (balance delta captured
-		-- around the apply, then CM.cmTransferCost). Not wired yet -- in coop this
-		-- is a no-op, in companies mode the buyer's company is under-charged.
 		api.cmd.sendCommand(cmd, function(res, success)
 			-- The replace may hand back a NEW entity. Take it from the result
 			-- rather than assume either way; both shapes have been seen for
@@ -1297,9 +1346,9 @@ function CM.execVReplace(c)
 				if type(r) == "number" then nid = r
 				elseif r ~= nil then nid = tonumber(tostring(r)) end
 			end)
-			log(string.format("EXEC VREPL seq=%s origin=%s at=%s %s vehicle=%s parts=%d "
+			log(string.format("EXEC VREPL seq=%s origin=%s at=%s %s vehicle=%s parts=%d kept=%d "
 				.. "result=%s success=%s",
-				tostring(seq), tostring(origin), tostring(at), key, tostring(veh), u,
+				tostring(seq), tostring(origin), tostring(at), key, tostring(veh), u, kept or 0,
 				tostring(nid), tostring(success)))
 			if success and CM.actionSoundSuccess then pcall(CM.actionSoundSuccess, c) end
 			if success and nid and nid > 0 and nid ~= veh then
