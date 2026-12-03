@@ -51,8 +51,8 @@ function H.add(id,file,x,y,child,near)
 end
 function H.cache(id) CM.consByKey[CM.conKey(10,20)]={id=id} end
 function H.remove(id) world[id]=nil end
-function H.buy(origin,armed,file)
-  CM.execVBuy({op="VBUY",origin=origin or "a",armed=armed or 1,seq=#sent+1,at=100,x=10,y=20,file=file or "depot/train.con"})
+function H.buy(origin,armed,file,x,y)
+  CM.execVBuy({op="VBUY",origin=origin or "a",armed=armed or 1,seq=#sent+1,at=100,x=x or 10,y=y or 20,file=file or "depot/train.con"})
 end
 function H.buySuccess(yes) buySuccess=yes end
 function H.count() return #sent end
@@ -137,6 +137,26 @@ def uncancelled():
     assert h.count() == 0 and h.scans() == 0, h.logs()
 
 
+def wire_rounding():
+    # A float32 depot position just past a .x5 boundary: "%.1f" of the engine's value is
+    # -1779.6, of the "%.4f" wire value -1779.5. A player's road depot sat exactly there
+    # (2026-11-22) and every buy at it failed on the other machine.
+    import struct
+    fx = struct.unpack("f", struct.pack("f", -1779.55))[0]
+    fy = struct.unpack("f", struct.pack("f", 2682.4485))[0]
+    wx, wy = float("%.4f" % fx), float("%.4f" % fy)
+    assert "%.1f" % fx != "%.1f" % wx, "the case must actually flip the key"
+    h = runtime()
+    h.add(100, "depot/road.con", fx, fy, 101, True)
+    h.buy("b", 1, "depot/road.con", wx, wy)
+    assert h.count() == 1 and h.target() == 101, h.logs()
+    # still the same position only: a same-file depot 0.5 m away is not it
+    h = runtime()
+    h.add(100, "depot/road.con", fx + 0.5, fy, 101, True)
+    h.buy("b", 1, "depot/road.con", wx, wy)
+    assert h.count() == 0, h.logs()
+
+
 def assignment_diagnostic():
     for requested, actual in [(-1, 0), (1, 1)]:
         h = runtime()
@@ -154,5 +174,6 @@ if __name__ == "__main__":
                        ("stale/reused registry entry", stale), ("nearby order and position/type filtering", nearby_order),
                        ("missing, invalid and ambiguous depot", invalid), ("replacement invalidates cache", replacement),
                        ("uncancelled origin never buys twice", uncancelled),
+                       ("a position the wire rounds across a 0.1 m key still finds its depot", wire_rounding),
                        ("line failure records destination and preserves explicit stop", assignment_diagnostic)]:
         check(name, test)

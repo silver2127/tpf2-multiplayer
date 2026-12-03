@@ -1119,9 +1119,19 @@ end
 -- A construction's spatial-query position need not be its transform origin.
 -- Offset mod depots (UEP catenary terminal) were captured at the transform but
 -- absent from the 6 m replay query. Search globally only on a cache/local miss,
--- then match the SAME transform key and file, never the nearest arbitrary depot.
+-- then match the SAME transform position and file, never the nearest arbitrary depot.
 -- Keep this cache separate from consByKey: adopting a purchase target must not
 -- change construction edit/parameter tracking. Validate cached ids on every buy.
+--
+-- The position is matched by DISTANCE (within BUY_DEPOT_TOL m), not by the rounded
+-- conKey text. The buyer ships the depot's float32 transform as "%.4f", and a value
+-- just past a .x5 boundary rounds to a different key after that round trip: a road
+-- depot at x = -1779.550048828 is "-1779.6" where it was bought but "-1779.5" on the
+-- wire, so every buy there failed on the other machine with "no depot at -1779.5,..."
+-- -- 7 vehicles and 299k apart, then a desync at every hash for the rest of the
+-- session (a player's companies game, 2026-11-22; 2 of the save's 43 depots are like
+-- that). The wire error is at most 5e-5 m and two depots never sit 0.2 m apart.
+local BUY_DEPOT_TOL = 0.2
 local buyDepotCache = {}
 local function findBuyDepot(x, y, want)
 	local key = CM.conKey(x, y)
@@ -1133,7 +1143,8 @@ local function findBuyDepot(x, y, want)
 			local co = api.engine.getComponent(id, api.type.ComponentType.CONSTRUCTION)
 			return co and co.transf and co.depots and #co.depots > 0
 				and (want == "?" or tostring(co.fileName) == want)
-				and CM.conKey(co.transf[13], co.transf[14]) == key
+				and math.abs(co.transf[13] - x) <= BUY_DEPOT_TOL
+				and math.abs(co.transf[14] - y) <= BUY_DEPOT_TOL
 		end)
 		return ok and yes
 	end

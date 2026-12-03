@@ -660,7 +660,15 @@ function CM.execDemolish(c)
 		end
 		-- Mark the spot so our own removal-detector recognises this as a replay
 		-- (our construction is about to vanish) and does not echo it back.
-		CM.expectedDemolish[CM.conKey(c.x, c.y)] = true
+		-- The key is the one the detector computes, from OUR copy's transform: the
+		-- wire's "%.4f" can round a float32 position across a 0.1 m key boundary
+		-- (see findBuyDepot), and then the replay would be echoed back as a new demolish.
+		local demoKey = CM.conKey(c.x, c.y)
+		pcall(function()
+			local bco = api.engine.getComponent(best, api.type.ComponentType.CONSTRUCTION)
+			if bco and bco.transf then demoKey = CM.conKey(bco.transf[13], bco.transf[14]) end
+		end)
+		CM.expectedDemolish[demoKey] = true
 		-- companies mode: a remote company's copy was setBulldozeable(false)'d to
 		-- stop the local HUMAN removing it -- but that lock also refuses OUR
 		-- scripted replay of the owner's own demolish. Unlock first, exactly as
