@@ -153,6 +153,9 @@ static DWORD WINAPI Init(LPVOID)
     // Diagnostic only, off unless towntrace=1 in tpf2_slice.cfg ("TOWN
     // DEVELOPMENT TRACE"): one line per town Develop call, for diffing peers.
     InstallTownTrace();
+    // Diagnostic, always on, changes nothing ("STATELESS PEOPLE TRACE"): logs a building
+    // change that unwinds past its SimEntityUpdateHelper and so leaves people stateless.
+    InstallPeopleTrace();
     InstallMoveOrder(g_shipChan, "shiporder", RVA_SHIP_UPDATE2, MOVEORDER_EXPECT_SHIP,
                      sizeof(MOVEORDER_EXPECT_SHIP), (void*)&ShipOrderRelay,
                      &g_shipOrderResume, "ship");

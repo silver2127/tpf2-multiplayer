@@ -749,6 +749,8 @@ end
 CM.boot("mp.stats")
 -- ---------- the desync popup: send this game's logs to the developers? (GUI state) ----------
 CM.boot("mp.resync")
+-- ---------- stateless people check (diagnostic; res/scripts/mp/people.lua) ----------
+CM.boot("mp.people")
 -- ---------- desync check ----------
 function CM.compareAt(stamp)
 	CM.comparedAt[stamp] = CM.comparedAt[stamp] or {}
@@ -1108,6 +1110,12 @@ function data()
 			lap = CM.perfLane("lines", lap)
 			CM.pollConstructionRemovalsSlice()   -- every construction once per K.REMOVAL_POLL_EVERY ticks, in slices (cons.lua)
 			lap = CM.perfLane("removals", lap)
+			-- people who lost every state component: logged, never touched (people.lua)
+			if CM.peopleTick then
+				local okP, errP = pcall(CM.peopleTick)
+				if not okP then log("people check error: " .. tostring(errP)); CM.peopleTick = nil end
+			end
+			lap = CM.perfLane("people", lap)
 			-- Orphaned-split heals are NOT swept here any more: a frame-tick sweep healed
 			-- on a different sim step on every instance (desync, 2026-09-12). Each watched
 			-- split is a HEALCHK in the step-locked queue instead (cons.lua CM.watchSplit).

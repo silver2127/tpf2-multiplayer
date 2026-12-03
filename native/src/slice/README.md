@@ -28,6 +28,7 @@ forward declaration.
 | `sharedstations_install.inl` | InstallSharedStations (the patch of the gate above) |
 | `moveorder.inl` | SHIP AND AIRCRAFT CLAIM ORDER (moveorder.h) |
 | `town_trace.inl` | TOWN DEVELOPMENT TRACE: a diagnostic, off unless `towntrace=1` (../town_trace.h) |
+| `people_trace.inl` | STATELESS PEOPLE TRACE: logs a building change that unwinds past SimEntityUpdateHelper (people left with no state) |
 | `init.inl` | the relay blobs, hook installation, Init and DllMain |
 
 Tests that read the source by text anchors (`tools/*_bytes_test.py` and

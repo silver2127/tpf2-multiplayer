@@ -595,6 +595,7 @@ enum VecRead { VEC_UNREADABLE, VEC_EMPTY, VEC_OK };
 #include "slice/sharedstations_install.inl"   // InstallSharedStations (the patch of the gate above)
 #include "slice/moveorder.inl"   // SHIP AND AIRCRAFT CLAIM ORDER (moveorder.h)
 #include "slice/town_trace.inl"   // TOWN DEVELOPMENT TRACE (diagnostic, towntrace=1; ../town_trace.h)
+#include "slice/people_trace.inl"   // STATELESS PEOPLE TRACE: a building change unwinding past SimEntityUpdateHelper (diagnostic, always on)
 #include "slice/hotjoin_order.inl"   // HOT-JOIN ORDER: person batches in entity-id order (hotjoin_order.inl)
 #include "slice/steam_poll.inl"   // the game's Steam poll thread, throttled while busy (steam_poll.inl)
 #include "save_zstd.h"   // the save stream logic shared with Linux
